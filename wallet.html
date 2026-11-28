@@ -479,8 +479,8 @@ html[data-theme="dark"] .ico.in{color:#3FCB92}html[data-theme="dark"] .ico.out{c
         if (data && data.url) { location.href = data.url; return }
         if (status === 503 || (data && data.error === "not_configured")) er.textContent = "Adding money is not open yet. We will tell you here when it is ready.";
         else if (data && /too many/i.test(data.error || "")) er.textContent = "Too many tries. Please wait a little and try again.";
-        else er.textContent = "We could not start the payment. Please try again.";
-      } catch (x) { er.textContent = "We could not start the payment. Check your connection and try again." }
+        else er.textContent = "We could not start the payment. Please try again. (" + [r.error && r.error.name, status, data && data.error].filter(Boolean).join(" · ") + ")";
+      } catch (x) { er.textContent = "We could not start the payment. (" + (x && x.name || "error") + ": " + String(x && x.message || x).slice(0, 80) + ")" }
       btn.disabled = false; btn.textContent = "Continue to payment";
     };
   };
