@@ -55,9 +55,19 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-off
 .rm h3{margin:0 0 6px;font-size:.95rem;color:var(--ink);display:flex;justify-content:space-between}.rm h3 small{font-weight:600;color:var(--muted)}
 .rm ol{list-style:none;margin:0;padding:0}.rm li{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:.95rem;color:var(--ink)}
 .rm li:first-child{border-top:0}.rm li .n{width:22px;color:var(--muted);font-weight:700;font-size:.85rem}.rm li .w{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rm li.me{font-weight:800}.rm li.me .w{color:var(--accent)}.rm li.open{color:var(--muted);font-style:italic}
+.rm li.me{font-weight:800;background:none;color:inherit;box-shadow:none;border-radius:0;padding:7px 0}.rm li.me .w{color:var(--accent)}.rm li.open{color:var(--muted);font-style:italic}
 .rm .pill{flex:none;font-size:.72rem;font-weight:800;padding:3px 8px;border-radius:999px;background:#E6F6EE;color:#17724A}.rm .pill.pl{background:#FFF3D6;color:#8A5A00}
 .rm.final{border-color:var(--accent)}
+.bk{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -14px;padding:2px 14px 6px}
+.bkin{position:relative;display:flex;gap:32px;min-width:max-content;align-items:stretch}
+.bkl{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.bkl path{fill:none;stroke-width:2;stroke-linejoin:round}.bkl .bko{stroke:var(--pline)}.bkl .bkh{stroke:var(--accent)}
+.bkcol{flex:none;width:166px;display:flex;flex-direction:column}
+.bkcol h4{margin:0 0 8px;font-size:.9rem;color:var(--ink)}.bkcol h4 small{display:block;font-weight:600;font-size:.72rem;color:var(--muted)}
+.bkb{flex:1;display:flex;flex-direction:column;justify-content:space-around;gap:10px}
+.bkb .rm{position:relative;z-index:1;margin:0}
+.bkb .pill:not(.pl){font-size:0;padding:0;width:20px;height:20px;border-radius:50%;display:grid;place-items:center}.bkb .pill:not(.pl)::before{content:"\2713";font-size:.8rem}
+.rm.ghost{border-style:dashed;background:transparent}.rm.ghost p{margin:0;font-size:.82rem;color:var(--muted)}
 html[data-theme="dark"] .dw .tg.live,html[data-theme="dark"] .rm .pill{background:#173a2b;color:#7BE0AE}html[data-theme="dark"] .rm .pill.pl{background:#3d2f10;color:#F4C76A}
 .seg button[aria-selected="true"]{background:var(--accent);color:#fff;box-shadow:0 6px 14px -10px rgba(40,20,70,.45)}
 .seg button:not([aria-selected="true"]):hover{color:var(--ink)}
@@ -355,6 +365,58 @@ html[data-theme="dark"] .toast{background:#EDE8F3;color:#131114}
     if(!fin) for(var k=ps.length;k<size;k++) h+='<li class="open"><span class="n">'+(k+1)+'</span><span class="w">Open seat</span></li>';
     return h+'</ol></div>';
   }
+  // ----- the bracket: Round 1 rooms -> Round 2 rooms -> ... -> Final, joined by lines -----
+  function planCols(t){
+    var size=t.room_size||8, adv=t.advance||2, n=t.limit||size, cols=[], r=1, g=0;
+    while(g++<8){
+      var rooms=Math.max(1,Math.ceil(n/size));
+      cols.push({round:r,rooms:rooms});
+      n=rooms*adv;
+      if(n<=size) break;
+      r++;
+    }
+    cols.push({fin:true,n:Math.min(n,size)});
+    return cols;
+  }
+  function bracketHtml(t){
+    var rooms=t.rooms||[], size=t.room_size||8, adv=t.advance||2, cols=planCols(t), by={}, maxReal=0;
+    var fin=rooms.filter(function(r){return r.stage==="final"})[0];
+    rooms.filter(function(r){return r.stage==="group"}).forEach(function(r){ var k=r.round||1; (by[k]=by[k]||[]).push(r); if(k>maxReal) maxReal=k });
+    var rc=cols.filter(function(c){return !c.fin});
+    while(rc.length<maxReal){ cols.splice(cols.length-1,0,{round:rc.length+1,rooms:(by[rc.length+1]||[]).length||1}); rc=cols.filter(function(c){return !c.fin}) }
+    var h='<div class="bk"><div class="bkin"><svg class="bkl" aria-hidden="true"></svg>';
+    cols.forEach(function(c){
+      if(c.fin){
+        h+='<div class="bkcol"><h4>Final<small>1st, 2nd and 3rd</small></h4><div class="bkb">'+(fin?roomHtml(fin,size,t):'<div class="rm ghost"><h3>Final<small>'+c.n+' players</small></h3><p>The players who go through play here.</p></div>')+'</div></div>';
+      } else {
+        var real=by[c.round];
+        h+='<div class="bkcol"><h4>Round '+c.round+'<small>top '+adv+' of each room go on</small></h4><div class="bkb">';
+        if(real&&real.length) h+=real.map(function(r){return roomHtml(r,size,t)}).join("");
+        else for(var i=0;i<c.rooms;i++) h+='<div class="rm ghost"><h3>Room '+(i<26?String.fromCharCode(65+i):i+1)+'<small>'+size+' players</small></h3><p>'+(c.round===1?'Players are put here as they are accepted.':'Waiting for round '+(c.round-1)+' to finish.')+'</p></div>';
+        h+='</div></div>';
+      }
+    });
+    return h+'</div></div>';
+  }
+  function drawLines(root){
+    root.querySelectorAll(".bkin").forEach(function(inn){
+      var svg=inn.querySelector(".bkl"), cols=[].slice.call(inn.querySelectorAll(".bkcol")), b=inn.getBoundingClientRect(), on="", off="";
+      svg.setAttribute("width",inn.scrollWidth); svg.setAttribute("height",inn.scrollHeight);
+      for(var i=0;i<cols.length-1;i++){
+        var A=[].slice.call(cols[i].querySelectorAll(".rm")), B=[].slice.call(cols[i+1].querySelectorAll(".rm"));
+        if(!A.length||!B.length) continue;
+        var ra=A[0].getBoundingClientRect(), rb=B[0].getBoundingClientRect(), x1=ra.right-b.left, x2=rb.left-b.left, bx=(x1+x2)/2, ys=[], any=false;
+        A.forEach(function(c){ var r=c.getBoundingClientRect(), y=r.top+r.height/2-b.top, hit=!!c.querySelector(".pill"); ys.push(y); if(hit) any=true; var seg="M"+x1+" "+y+"H"+bx; if(hit) on+=seg; else off+=seg });
+        var yb=[]; B.forEach(function(c){ var r=c.getBoundingClientRect(); yb.push(r.top+r.height/2-b.top) });
+        var all=ys.concat(yb), tgt="M"+bx+" "+Math.min.apply(null,all)+"V"+Math.max.apply(null,all);
+        yb.forEach(function(y){ tgt+="M"+bx+" "+y+"H"+x2 });
+        if(any) on+=tgt; else off+=tgt;
+      }
+      svg.innerHTML='<path d="'+off+'" class="bko"/><path d="'+on+'" class="bkh"/>';
+    });
+  }
+  function redrawLines(){ document.querySelectorAll(".dw[open]").forEach(drawLines) }
+  window.addEventListener("resize",redrawLines);
   function drawHtml(t,openIt){
     var rooms=t.rooms||[], cur=t.round||1, mine=false, joined=0;
     rooms.forEach(function(r){ if(r.stage==="group"&&(r.round||1)===1) joined+=r.players.length; r.players.forEach(function(p){ if(p.me) mine=true }) });
@@ -364,18 +426,16 @@ html[data-theme="dark"] .toast{background:#EDE8F3;color:#131114}
     var fin=rooms.filter(function(r){return r.stage==="final"})[0], rounds={};
     rooms.filter(function(r){return r.stage==="group"}).forEach(function(r){ var k=r.round||1; (rounds[k]=rounds[k]||[]).push(r) });
     var h='<details class="dw" id="d-'+esc(t.id)+'"'+(openIt?' open':'')+'><summary><span><b class="dn">'+esc(t.name)+(mine?' · you are in':'')+'</b><span class="ds">'+esc(GN[t.game]||t.game)+' · '+joined+' of '+t.limit+' players in the draw</span></span><span class="tg '+st[1]+'">'+st[0]+'</span></summary><div class="db"><p class="dnote">'+note+'</p>';
-    if(fin) h+=roomHtml(fin,t.room_size,t);
-    Object.keys(rounds).map(Number).sort(function(x,y){return y-x}).forEach(function(k){
-      if(multi) h+='<h4 style="margin:14px 0 6px;font-size:13px;opacity:.7">Round '+k+'</h4>';
-      h+=rounds[k].map(function(r){return roomHtml(r,t.room_size,t)}).join("");
-    });
+    h+=bracketHtml(t);
     return h+'</div></details>';
   }
   async function drawDraws(){
     var r=await supabaseClient.rpc("public_draws"); if(r.error) throw r.error; var list=r.data||[];
     if(!list.length){ panel.innerHTML='<div class="state"><b>No draws yet</b><span>When a tournament with groups opens and players join, the draw shows here.</span></div>'; return }
     var first=wantDraw||(list[0]&&list[0].id);
-    panel.innerHTML='<p class="note" style="margin:0 0 12px">The draw shows which group every player is in. Tap a tournament to open it.</p>'+list.map(function(t){return drawHtml(t,t.id===first)}).join("");
+    panel.innerHTML='<p class="note" style="margin:0 0 12px">The draw shows which group every player is in and who goes through. Swipe sideways to follow the rounds.</p>'+list.map(function(t){return drawHtml(t,t.id===first)}).join("");
+    panel.querySelectorAll(".dw").forEach(function(d){ d.addEventListener("toggle",function(){ if(d.open) drawLines(d) }) });
+    redrawLines(); setTimeout(redrawLines,150); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(redrawLines);
     if(wantDraw){ var el=document.getElementById("d-"+wantDraw); if(el) setTimeout(function(){el.scrollIntoView({block:"start"})},50); wantDraw=null }
   }
 
