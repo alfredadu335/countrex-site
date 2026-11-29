@@ -67,6 +67,9 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-off
 .bkb{flex:1;display:flex;flex-direction:column;justify-content:space-around;gap:10px}
 .bkb .rm{position:relative;z-index:1;margin:0}
 .bkb .pill:not(.pl){font-size:0;padding:0;width:20px;height:20px;border-radius:50%;display:grid;place-items:center}.bkb .pill:not(.pl)::before{content:"\2713";font-size:.8rem}
+.dav{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;font-weight:800;font-size:.8rem;line-height:1}
+.rm li.open .dav{background:none;border:1.5px dashed var(--pline)}
+.bkb .rm li .n{display:none}.bkb .rm li{gap:8px}
 .rm.ghost{border-style:dashed;background:transparent}.rm.ghost p{margin:0;font-size:.82rem;color:var(--muted)}
 html[data-theme="dark"] .dw .tg.live,html[data-theme="dark"] .rm .pill{background:#173a2b;color:#7BE0AE}html[data-theme="dark"] .rm .pill.pl{background:#3d2f10;color:#F4C76A}
 .seg button[aria-selected="true"]{background:var(--accent);color:#fff;box-shadow:0 6px 14px -10px rgba(40,20,70,.45)}
@@ -356,13 +359,17 @@ html[data-theme="dark"] .toast{background:#EDE8F3;color:#131114}
   // ===== DRAWS: the groups of every tournament that uses rooms =====
   var GN={codm:"Call of Duty: Mobile",eafc:"EA SPORTS FC",efootball:"eFootball"}, wantDraw=(new URLSearchParams(location.search)).get("draw");
   function ord(n){return n+(n===1?"st":n===2?"nd":"rd")}
+  function avHtml(name){
+    var n=String(name||"?"), h=2166136261, i, hue; for(i=0;i<n.length;i++){ h^=n.charCodeAt(i); h=Math.imul(h,16777619)>>>0 } h^=h>>>15; h=Math.imul(h,2246822519)>>>0; hue=(h>>>8)%360;
+    return '<span class="dav" style="background:hsl('+hue+' 65% 88%);color:hsl('+hue+' 50% 28%)" aria-hidden="true">'+esc(n.charAt(0).toUpperCase())+'</span>';
+  }
   function roomHtml(r,size,t){
     var fin=r.stage==="final", ps=r.players||[], h='<div class="rm'+(fin?' final':'')+'"><h3>'+esc(r.label)+'<small>'+ps.length+(fin?'':' / '+size)+' players</small></h3><ol>';
     ps.forEach(function(p,i){
       var tag=p.place?'<span class="pill pl">'+ord(p.place)+'</span>':(p.advanced&&!fin?'<span class="pill">Through</span>':'');
-      h+='<li class="'+(p.me?'me':'')+'"><span class="n">'+(i+1)+'</span><span class="w">'+esc(p.name)+(p.me?' (you)':'')+'</span>'+tag+'</li>';
+      h+='<li class="'+(p.me?'me':'')+'"><span class="n">'+(i+1)+'</span>'+avHtml(p.name)+'<span class="w">'+esc(p.name)+(p.me?' (you)':'')+'</span>'+tag+'</li>';
     });
-    if(!fin) for(var k=ps.length;k<size;k++) h+='<li class="open"><span class="n">'+(k+1)+'</span><span class="w">Open seat</span></li>';
+    if(!fin) for(var k=ps.length;k<size;k++) h+='<li class="open"><span class="n">'+(k+1)+'</span><span class="dav"></span><span class="w">Open seat</span></li>';
     return h+'</ol></div>';
   }
   // ----- the bracket: Round 1 rooms -> Round 2 rooms -> ... -> Final, joined by lines -----
