@@ -563,7 +563,7 @@ dialog h2{margin-bottom:14px;font-size:19px}
           (t.room_size ? '<button class="btn sm" data-act="trooms" data-id="' + t.id + '">Rooms</button>' : "") +
           ((t.room_size && !done) ? "" : '<button class="btn sm" data-act="tpay" data-id="' + t.id + '">' + (done ? "Results" : "Players &amp; payout") + "</button>") +
           (done ? "" : '<button class="btn bad sm" data-act="tcancel" data-id="' + t.id + '">Cancel &amp; refund</button>') +
-          '<button class="btn bad sm" data-act="tdel" data-id="' + t.id + '"' + (t.n > 0 ? ' disabled title="Has players. Cancel it instead so fees are refunded."' : "") + ">Delete</button></div>";
+          '<button class="btn bad sm" data-act="tdel" data-id="' + t.id + '"' + ((t.n > 0 && t.status !== "cancelled") ? ' disabled title="Has players. Cancel it first so fees are refunded, then you can delete it."' : "") + ">Delete</button></div>";
       } }
     ], rows, { empty: "No tournaments yet. Create the first one." }) + "</div>");
   };
@@ -666,7 +666,7 @@ dialog h2{margin-bottom:14px;font-size:19px}
   acts.tedit = async function (el) { var t = cache.tours[el.dataset.id]; if (t.room_size) { try { var rr = await q(sb.from("tournament_rooms").select("room_no,game_room_id,game_password").eq("tournament_id", t.id).eq("stage", "group").order("room_no")); t.room_lines = rr.map(function (x) { return x.game_room_id ? x.game_room_id + (x.game_password ? ", " + x.game_password : "") : "" }).join("\n") } catch (e) { t.room_lines = "" } } try { var cd = await q(sb.from("tournament_codes").select("*").eq("tournament_id", t.id).maybeSingle()); t.game_code = cd ? cd.code : ""; t.game_password = cd && cd.password ? cd.password : "" } catch (e) { } form("Edit tournament", tourFields(t), "Save", tourSave(t.id)) };
   acts.tdel = async function (el) {
     var t = cache.tours[el.dataset.id];
-    if (!await confirmDlg("Delete " + esc(t.name) + "?", "This removes it and its fixtures for good.", "Delete", true)) return;
+    if (!await confirmDlg("Delete " + esc(t.name) + "?", (t.status === "cancelled" ? "It was cancelled and everyone was refunded. This removes it, its player list and its fixtures for good." : "This removes it and its fixtures for good."), "Delete", true)) return;
     try { await q(sb.from("tournaments").delete().eq("id", t.id)); dropCover(t.cover_url); toast("Deleted"); reload() } catch (e) { fail(e) }
   };
   acts.tcancel = function (el) {
