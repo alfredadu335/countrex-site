@@ -413,7 +413,10 @@ html[data-theme="dark"] .toast{background:#EDE8F3;color:#131114}
     if(el){el.setAttribute('aria-invalid','true');el.focus();
       f.classList.remove('shake');void f.offsetWidth;f.classList.add('shake');}
   }
-  var AFTER_LOGIN='index.html';            // the page users land on after logging in. Change it if needed.
+  // the page users land on after logging in: back where they came from (?next=efootball.html?t=<id>), else the homepage
+  var AFTER_LOGIN=(function(){var n=new URLSearchParams(location.search).get('next')||'';
+    return /^(index|efootball|codm|eafc|events|community|wallet|settings|leaderboard|notifications|profile|news|help|about)\.html(\?(t|f|draw)=[0-9a-fA-F-]{36})?$/.test(n)?n:'index.html'})();
+  (function(){var su=document.querySelector('a.ghost[href="signup.html"]'); if(su) su.href='signup.html'+location.search})();   // keep the same destination if they sign up instead
 
   // LOGIN: runs when the Log in button is pressed
   f.addEventListener('submit',async function(e){

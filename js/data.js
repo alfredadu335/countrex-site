@@ -127,7 +127,7 @@
     o = o || {}; var say = o.toast || function () { };
     var t = D.cache.tours.filter(function (x) { return x.id === id })[0]; if (!t) return;
     var s = await D.session();
-    if (!s) { location.href = "login.html?next=" + encodeURIComponent(location.pathname.split("/").pop() || "index.html"); return }
+    if (!s) { location.href = "login.html?next=" + encodeURIComponent((location.pathname.split("/").pop() || "index.html") + location.search); return }
     var bal = null;
     try { var w = await sb().from("wallets").select("balance").eq("user_id", s.user.id).maybeSingle(); if (w && w.data) bal = w.data.balance } catch (e) { }
     var need = t.feeMinor || 0, short = need > 0 && bal != null && bal < need;
@@ -144,7 +144,7 @@
       var r = await sb().rpc("join_tournament", { p_tournament: id });
       d.close();
       if (r.error) {
-        if (/login required|jwt/i.test(r.error.message || "")) { location.href = "login.html?next=" + encodeURIComponent(location.pathname.split("/").pop() || "index.html"); return }
+        if (/login required|jwt/i.test(r.error.message || "")) { location.href = "login.html?next=" + encodeURIComponent((location.pathname.split("/").pop() || "index.html") + location.search); return }
         say(why(r.error)); await D.refresh(); if (o.redraw) o.redraw(); return;
       }
       say(t.approval ? "Request sent. You will be told when you are accepted." : t.rooms ? "You joined " + t.n + "! Check your notifications for your room." : "You joined " + t.n + "!"); await D.refresh(); if (o.redraw) o.redraw();
@@ -156,7 +156,7 @@
     o = o || {}; var say = o.toast || function () { };
     var ev = D.cache.events.filter(function (x) { return x.id === id })[0]; if (!ev) return;
     var s = await D.session();
-    if (!s) { location.href = "login.html?next=" + encodeURIComponent(location.pathname.split("/").pop() || "index.html"); return }
+    if (!s) { location.href = "login.html?next=" + encodeURIComponent((location.pathname.split("/").pop() || "index.html") + location.search); return }
     var d = document.getElementById("cxjoin"); if (d) d.remove();
     d = document.createElement("dialog"); d.id = "cxjoin";
     d.innerHTML = "<h3>Join " + esc(ev.n) + "?</h3><p>This event is free to join.</p><div class=\"cxa\"><button type=\"button\" id=\"cxno\">Cancel</button><button type=\"button\" class=\"cxgo\" id=\"cxyes\">Join</button></div>";

@@ -559,7 +559,7 @@ dialog h2{margin-bottom:14px;font-size:19px}
       { h: "Status", r: function (t) { return stBadge(t.status) } },
       { h: "", r: function (t) {
         var done = t.status === "finished" || t.status === "cancelled";
-        return '<div class="acts"><button class="btn sec sm" data-act="tedit" data-id="' + t.id + '">Edit</button><button class="btn sec sm" data-act="tfix" data-id="' + t.id + '">Fixtures</button>' +
+        return '<div class="acts"><button class="btn sec sm" data-act="tedit" data-id="' + t.id + '">Edit</button><button class="btn sec sm" data-act="tfix" data-id="' + t.id + '">Fixtures</button>' + (done ? "" : '<button class="btn sec sm" data-act="tshare" data-id="' + t.id + '">Share</button>') +
           (t.room_size ? '<button class="btn sm" data-act="trooms" data-id="' + t.id + '">Rooms</button>' : "") +
           ((t.room_size && !done) ? "" : '<button class="btn sm" data-act="tpay" data-id="' + t.id + '">' + (done ? "Results" : "Players &amp; payout") + "</button>") +
           (done ? "" : '<button class="btn bad sm" data-act="tcancel" data-id="' + t.id + '">Cancel &amp; refund</button>') +
@@ -630,9 +630,38 @@ dialog h2{margin-bottom:14px;font-size:19px}
         }
       }
       toast(!isNew && told ? "Saved. Room details updated and " + told + " player" + (told === 1 ? "" : "s") + " told" : "Saved"); setTimeout(reload, 0);
-      if (isNew && row.room_size) setTimeout(function () { openRooms(id) }, 500);
+      if (isNew && id) setTimeout(function () { openShare(Object.assign({ id: id }, row), "Tournament created. Send this link to your players. It opens the tournament on Countrex.") }, 400);
     };
   }
+  // ===== SHARE LINK: the address that brings players straight to a tournament on the site =====
+  var GAME_PAGE = { codm: "codm.html", eafc: "eafc.html", efootball: "efootball.html" };
+  function shareUrl(t) { return new URL(GAME_PAGE[t.game_key] || "index.html", location.href).href + "?t=" + t.id }
+  function shareText(t) {
+    var g = (GAMES.filter(function (x) { return x[0] === t.game_key })[0] || [])[1] || "";
+    return t.name + (g ? " (" + g + ")" : "") + "\n" + (t.entry_fee > 0 ? "Entry: " + money(t.entry_fee) : "Free entry") + (t.prize_pool > 0 ? " | Prize pool: " + money(t.prize_pool) : "") +
+      "\nRegistration closes: " + fdate(t.join_closes_at) + "\nJoin here: " + shareUrl(t);
+  }
+  async function copyEl(el, ok) {
+    try { await navigator.clipboard.writeText(el.value); toast(ok) }
+    catch (e) { el.focus(); el.select(); el.setSelectionRange(0, 99999); try { document.execCommand("copy"); toast(ok) } catch (e2) { toast("Press and hold the text to copy it", true) } }
+  }
+  function openShare(t, intro) {
+    var link = shareUrl(t), msg = shareText(t), draft = t.status === "draft";
+    openDlg("Share this tournament",
+      (intro ? '<p style="margin-bottom:12px">' + esc(intro) + "</p>" : "") +
+      (draft ? '<p class="warn" style="margin-bottom:12px">This tournament is a draft, so players cannot see it yet. Edit it and set the status to Open for sign-up first.</p>' : "") +
+      '<label for="sh_link">Link (opens this tournament on Countrex)</label><input id="sh_link" readonly value="' + esc(link) + '" style="margin-bottom:10px">' +
+      '<div class="fa" style="justify-content:flex-start;margin-bottom:14px"><button class="btn" id="sh_copy" type="button">Copy link</button><button class="btn sec" id="sh_wa" type="button">WhatsApp</button>' +
+      (navigator.share ? '<button class="btn sec" id="sh_nat" type="button">More apps</button>' : "") + (t.room_size ? '<button class="btn sec" id="sh_rooms" type="button">Set up rooms</button>' : "") + "</div>" +
+      '<label for="sh_msg">Message (edit it if you like, then copy it)</label><textarea id="sh_msg" rows="5" style="margin-bottom:10px">' + esc(msg) + "</textarea>" +
+      '<div class="fa"><button class="btn sec" id="sh_cmsg" type="button">Copy message</button><button class="btn sec" data-close>Done</button></div>');
+    $("sh_copy").onclick = function () { copyEl($("sh_link"), "Link copied") };
+    $("sh_cmsg").onclick = function () { copyEl($("sh_msg"), "Message copied") };
+    $("sh_wa").onclick = function () { window.open("https://wa.me/?text=" + encodeURIComponent($("sh_msg").value), "_blank", "noopener") };
+    if ($("sh_nat")) $("sh_nat").onclick = function () { navigator.share({ title: t.name, text: $("sh_msg").value }).catch(function () { }) };
+    if ($("sh_rooms")) $("sh_rooms").onclick = function () { closeDlg(); openRooms(t.id) };
+  }
+  acts.tshare = function (el) { var t = cache.tours[el.dataset.id]; if (t) openShare(t) };
   acts.tnew = function () { form("New tournament", tourFields(), "Create", tourSave(null)) };
   acts.tedit = async function (el) { var t = cache.tours[el.dataset.id]; if (t.room_size) { try { var rr = await q(sb.from("tournament_rooms").select("room_no,game_room_id,game_password").eq("tournament_id", t.id).eq("stage", "group").order("room_no")); t.room_lines = rr.map(function (x) { return x.game_room_id ? x.game_room_id + (x.game_password ? ", " + x.game_password : "") : "" }).join("\n") } catch (e) { t.room_lines = "" } } try { var cd = await q(sb.from("tournament_codes").select("*").eq("tournament_id", t.id).maybeSingle()); t.game_code = cd ? cd.code : ""; t.game_password = cd && cd.password ? cd.password : "" } catch (e) { } form("Edit tournament", tourFields(t), "Save", tourSave(t.id)) };
   acts.tdel = async function (el) {
