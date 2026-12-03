@@ -134,7 +134,7 @@ dialog h2{margin-bottom:14px;font-size:19px}
 @media(min-width:640px){.stats{grid-template-columns:repeat(4,1fr)}main{padding:24px}}
 @media(min-width:1000px){.app{grid-template-columns:260px minmax(0,1fr)}.side{position:sticky;top:0;height:100vh;inset:auto;max-width:none;transform:none}.ib.m{display:none}.me{display:flex}.two{grid-template-columns:1fr 1fr}}
 </style>
-<script>if("serviceWorker"in navigator)addEventListener("load",function(){navigator.serviceWorker.register("admin-sw.js").catch(function(){})})</script>
+<script>if("serviceWorker"in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})</script>
 </head>
 <body>
 <div class="gate" id="gate"><div class="box"><h2>Countrex Admin</h2><p>Checking your access…</p></div></div>
@@ -178,7 +178,7 @@ dialog h2{margin-bottom:14px;font-size:19px}
   function toast(m, bad) { var t = $("toast"); t.textContent = m; t.className = "toast" + (bad ? " bad" : ""); t.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true }, bad ? 5000 : 2600) }
   async function q(p) { var r = await p; if (r.error) { var e = new Error(r.error.message || "Request failed"); e.code = r.error.code; throw e } return r.data }
   var rpc = function (n, a) { return q(sb.rpc(n, a || {})) };
-  function fail(e) { console.error(e); var m = e && e.message ? e.message : "Something went wrong"; if (/require_approval|room_size|advance_per_room|prize_1|prize_2|prize_3|tournament_rooms|admin_accept_entries|admin_decline_entries|admin_set_room|admin_start_final|admin_finish_final|admin_set_qualifiers|admin_close_signup/.test(m) && /column|function|relation|schema cache/i.test(m)) m = /require_approval|admin_accept_entries|admin_decline_entries/.test(m) ? "Run 010_join_requests.sql in Supabase first, then try again." : "Run 009_rooms.sql in Supabase first, then try again."; if (/tournament_codes/.test(m)) m = "Run 008_tournament_codes.sql in Supabase first, then try again."; if (/cover_url/.test(m)) m = "Run 006_event_covers.sql in Supabase first, then try again."; toast(m, true) }
+  function fail(e) { console.error(e); var m = e && e.message ? e.message : "Something went wrong"; if (/require_approval|room_size|advance_per_room|prize_1|prize_2|prize_3|tournament_rooms|admin_accept_entries|admin_decline_entries|admin_set_room|admin_start_final|admin_finish_final|admin_set_qualifiers|admin_close_signup/.test(m) && /column|function|relation|schema cache/i.test(m)) m = /require_approval|admin_accept_entries|admin_decline_entries/.test(m) ? "Run 010_join_requests.sql in Supabase first, then try again." : "Run 009_rooms.sql in Supabase first, then try again."; if (/tournament_codes/.test(m)) m = "Run 008_tournament_codes.sql in Supabase first, then try again."; if (/cover_url/.test(m)) m = "Run 006_event_covers.sql in Supabase first, then try again."; if (/match_deadline_hours|'format'|admin_generate_bracket|admin_bracket|admin_review_queue|admin_verify_result|admin_set_forfeit|admin_reopen_result|admin_finish_knockout|admin_reset_bracket/.test(m) && /column|function|schema cache/i.test(m)) m = "Run 016_bracket.sql in Supabase first, then try again."; toast(m, true) }
   function badge(text, cls) { return '<span class="bd ' + (cls || "mut") + '">' + esc(text) + "</span>" }
   var STATUS = { active: "ok", suspended: "warn", banned: "bad", completed: "ok", pending: "warn", failed: "bad", open: "ok", live: "warn", draft: "mut", finished: "mut", cancelled: "bad", unused: "ok", used: "mut", revoked: "bad" };
   var stBadge = function (s) { return badge(s, STATUS[s] || "mut") };
@@ -263,7 +263,7 @@ dialog h2{margin-bottom:14px;font-size:19px}
     $("nav").innerHTML = NAV.map(function (g) {
       return '<div class="grp">' + esc(g[0]) + "</div>" + g[1].map(function (n) {
         TITLES[n[0]] = n[1];
-        return '<button class="nav" data-v="' + n[0] + '"' + (n[0] === cur ? ' aria-current="page"' : "") + '><svg viewBox="0 0 24 24"><path d="' + n[2] + '"/></svg>' + esc(n[1]) + (n[0] === "wallet" && pending ? '<span class="dot">' + pending + "</span>" : n[0] === "requests" && reqCount ? '<span class="dot">' + reqCount + "</span>" : "") + "</button>";
+        return '<button class="nav" data-v="' + n[0] + '"' + (n[0] === cur ? ' aria-current="page"' : "") + '><svg viewBox="0 0 24 24"><path d="' + n[2] + '"/></svg>' + esc(n[1]) + (n[0] === "wallet" && pending ? '<span class="dot">' + pending + "</span>" : n[0] === "requests" && reqCount ? '<span class="dot">' + reqCount + "</span>" : n[0] === "tours" && resCount ? '<span class="dot">' + resCount + "</span>" : "") + "</button>";
       }).join("");
     }).join("");
     drawBar(pending);
@@ -273,7 +273,7 @@ dialog h2{margin-bottom:14px;font-size:19px}
     NAV.forEach(function (g) { g[1].forEach(function (n) { ICON[n[0]] = n[2] }) });
     var inBar = BAR.some(function (b) { return b[0] === cur });
     $("bar").innerHTML = BAR.map(function (b) {
-      var dot = b[0] === "requests" && reqCount ? '<span class="dot">' + reqCount + "</span>" : "";
+      var dot = b[0] === "requests" && reqCount ? '<span class="dot">' + reqCount + "</span>" : b[0] === "tours" && resCount ? '<span class="dot">' + resCount + "</span>" : "";
       return '<button data-v="' + b[0] + '"' + (b[0] === cur ? ' aria-current="page"' : "") + '><svg viewBox="0 0 24 24"><path d="' + ICON[b[0]] + '"/></svg>' + b[1] + dot + "</button>";
     }).join("") + '<button data-v="menu"' + (!inBar ? ' aria-current="page"' : "") + '><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>More' + (pending && !reqCount ? '<span class="dot">' + pending + "</span>" : "") + "</button>";
   }
@@ -289,7 +289,7 @@ dialog h2{margin-bottom:14px;font-size:19px}
       '<div class="mcard"><button class="mrow" id="mso"><svg class="l" viewBox="0 0 24 24"><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 8l-4 4 4 4M6 12h10"/></svg><span class="t" style="color:var(--bad)">Sign out</span></button></div>');
     $("mso").onclick = signOut;
   };
-  var pendingCount = 0, reqCount = 0;
+  var pendingCount = 0, reqCount = 0, resCount = 0;
   async function go(v) {
     if (!views[v]) v = "dash";
     cur = v; pageFn = null; $("title").textContent = TITLES[v] || "Dashboard"; $("side").classList.remove("open");
@@ -299,6 +299,7 @@ dialog h2{margin-bottom:14px;font-size:19px}
   async function refreshPending() {
     try { var r = await rpc("admin_pending_withdrawals"); pendingCount = r.length } catch (e) { /* the page itself shows errors */ }
     try { var c = await sb.from("tournament_entries").select("tournament_id", { count: "exact", head: true }).eq("status", "pending"); reqCount = c.count || 0 } catch (e) { }
+    try { var rq = await rpc("admin_review_queue"); resCount = rq.filter(function (x) { return x.status !== "scheduled" }).length } catch (e) { resCount = 0 }
     drawNav(pendingCount);
   }
   var reload = function () { return go(cur) };
@@ -550,7 +551,7 @@ dialog h2{margin-bottom:14px;font-size:19px}
   views.tours = async function () {
     var rows = await q(sb.from("tournaments").select("*, tournament_entries(count)").order("created_at", { ascending: false }));
     cache.tours = {}; rows.forEach(function (t) { t.n = t.tournament_entries && t.tournament_entries[0] ? t.tournament_entries[0].count : 0; cache.tours[t.id] = t });
-    main('<div class="box"><div class="hd"><h2>Tournaments</h2><button class="btn" data-act="tnew">New tournament</button></div>' + table([
+    main((await reviewAlert()) + '<div class="box"><div class="hd"><h2>Tournaments</h2><button class="btn" data-act="tnew">New tournament</button></div>' + table([
       { h: "Tournament", r: function (t) { return '<div style="display:flex;gap:10px;align-items:center">' + (t.cover_url ? '<img src="' + esc(t.cover_url) + '" alt="" style="width:64px;height:36px;object-fit:cover;border-radius:6px;flex:none">' : "") + "<div><b>" + esc(t.name) + '</b><br><small class="mut">' + esc(gameName(t.game_key)) + "</small></div></div>" } },
       { h: "Entry", n: 1, r: function (t) { return t.entry_fee ? money(t.entry_fee) : "Free" } },
       { h: "Prize pool", n: 1, r: function (t) { return money(t.prize_pool) } },
@@ -559,9 +560,9 @@ dialog h2{margin-bottom:14px;font-size:19px}
       { h: "Status", r: function (t) { return stBadge(t.status) } },
       { h: "", r: function (t) {
         var done = t.status === "finished" || t.status === "cancelled";
-        return '<div class="acts"><button class="btn sec sm" data-act="tedit" data-id="' + t.id + '">Edit</button><button class="btn sec sm" data-act="tfix" data-id="' + t.id + '">Fixtures</button>' + (done ? "" : '<button class="btn sec sm" data-act="tshare" data-id="' + t.id + '">Share</button>') +
-          (t.room_size ? '<button class="btn sm" data-act="trooms" data-id="' + t.id + '">Rooms</button>' : "") +
-          ((t.room_size && !done) ? "" : '<button class="btn sm" data-act="tpay" data-id="' + t.id + '">' + (done ? "Results" : "Players &amp; payout") + "</button>") +
+        return '<div class="acts"><button class="btn sec sm" data-act="tedit" data-id="' + t.id + '">Edit</button>' + (t.format === "knockout" ? "" : '<button class="btn sec sm" data-act="tfix" data-id="' + t.id + '">Fixtures</button>') + (done ? "" : '<button class="btn sec sm" data-act="tshare" data-id="' + t.id + '">Share</button>') +
+          (t.format === "knockout" ? '<button class="btn sm" data-act="tbk" data-id="' + t.id + '">Bracket</button>' : "") + (t.room_size ? '<button class="btn sm" data-act="trooms" data-id="' + t.id + '">Rooms</button>' : "") +
+          (((t.room_size || t.format === "knockout") && !done) ? "" : '<button class="btn sm" data-act="tpay" data-id="' + t.id + '">' + (done ? "Results" : "Players &amp; payout") + "</button>") +
           (done ? "" : '<button class="btn bad sm" data-act="tcancel" data-id="' + t.id + '">Cancel &amp; refund</button>') +
           '<button class="btn bad sm" data-act="tdel" data-id="' + t.id + '"' + ((t.n > 0 && t.status !== "cancelled") ? ' disabled title="Has players. Cancel it first so fees are refunded, then you can delete it."' : "") + ">Delete</button></div>";
       } }
@@ -572,6 +573,8 @@ dialog h2{margin-bottom:14px;font-size:19px}
     var f = [
       { k: "game_key", l: "Game", t: "select", opts: GAMES, v: t.game_key || "codm" },
       { k: "name", l: "Name", t: "text", req: 1, v: t.name, ph: "e.g. Friday Night Cup" },
+      { k: "format", l: "How the matches are played", t: "select", opts: [["knockout", "Our own bracket: Countrex makes the fixtures, players send screenshots"], ["rooms", "In-game rooms: the game runs it (Tournament ID and password)"]], v: t.format || "knockout", dis: hasPlayers, hint: hasPlayers ? "Locked: players already joined." : "Pick Our own bracket for games with no built-in tournament, such as EA FC." },
+      { k: "match_deadline_hours", l: "Hours players get to play each match", t: "number", v: t.match_deadline_hours || 48, min: 1, hint: "Counted from when the match is set. Late matches show up in your review list." },
       { k: "rules", l: "Rules", t: "textarea", v: t.rules },
       { k: "player_limit", l: "Player limit", t: "number", req: 1, v: t.player_limit || 16, min: 2 },
       { k: "entry_fee", l: "Entry fee (GHS, 0 = free)", t: "money", v: t.entry_fee != null ? t.entry_fee / 100 : 0, dis: hasPlayers, hint: hasPlayers ? "Locked: players already paid this price." : "" },
@@ -596,7 +599,11 @@ dialog h2{margin-bottom:14px;font-size:19px}
   function tourSave(id) {
     return async function (v) {
       var row = { game_key: v.game_key, name: v.name, rules: v.rules || null, player_limit: v.player_limit, entry_fee: v.entry_fee || 0, prize_pool: v.prize_pool || 0, join_closes_at: v.join_closes_at, betting_enabled: v.betting_enabled,
-        require_approval: !!v.require_approval, room_size: v.room_size || null, advance_per_room: v.advance_per_room || 2, prize_1: v.prize_1 || 0, prize_2: v.prize_2 || 0, prize_3: v.prize_3 || 0 };
+        require_approval: !!v.require_approval, room_size: v.room_size || null, advance_per_room: v.advance_per_room || 2, prize_1: v.prize_1 || 0, prize_2: v.prize_2 || 0, prize_3: v.prize_3 || 0,
+        format: v.format || "knockout", match_deadline_hours: v.match_deadline_hours || 48 };
+      var ko = row.format === "knockout";
+      if (ko) { row.room_size = null; row.advance_per_room = 2; v.game_code = ""; v.game_password = "" }
+      if (!(row.match_deadline_hours >= 1)) throw new Error("Hours per match must be at least 1");
       if ((row.prize_1 + row.prize_2 + row.prize_3) > row.prize_pool) throw new Error("1st + 2nd + 3rd prizes are more than the prize pool");
       if (row.room_size && row.room_size > row.player_limit) throw new Error("Players per room cannot be more than the player limit");
       var roomLines = [], rsz = id ? (cache.tours[id].room_size || null) : row.room_size, plim = id && !(v.player_limit >= 2) ? cache.tours[id].player_limit : v.player_limit;
@@ -613,7 +620,7 @@ dialog h2{margin-bottom:14px;font-size:19px}
       if (v.cover) newUrl = await uploadCover(v.cover); else if (v.rmcover) newUrl = null;
       row.cover_url = newUrl;
       try {
-        if (id) { if (!("entry_fee" in v) || document.getElementById("f_entry_fee").disabled) delete row.entry_fee; if (document.getElementById("f_room_size").disabled) { delete row.room_size; delete row.advance_per_room } await q(sb.from("tournaments").update(row).eq("id", id)) }
+        if (id) { if (!("entry_fee" in v) || document.getElementById("f_entry_fee").disabled) delete row.entry_fee; if (document.getElementById("f_room_size").disabled) { delete row.room_size; delete row.advance_per_room } if (document.getElementById("f_format").disabled) delete row.format; await q(sb.from("tournaments").update(row).eq("id", id)) }
         else { var nr = await q(sb.from("tournaments").insert(row).select("id")); id = nr && nr[0] && nr[0].id }
         var gc = (v.game_code || "").trim(), gp = (v.game_password || "").trim();
         if (gp && !gc) throw new Error("Type the Tournament ID too, or clear the password");
@@ -662,8 +669,17 @@ dialog h2{margin-bottom:14px;font-size:19px}
     if ($("sh_rooms")) $("sh_rooms").onclick = function () { closeDlg(); openRooms(t.id) };
   }
   acts.tshare = function (el) { var t = cache.tours[el.dataset.id]; if (t) openShare(t) };
-  acts.tnew = function () { form("New tournament", tourFields(), "Create", tourSave(null)) };
-  acts.tedit = async function (el) { var t = cache.tours[el.dataset.id]; if (t.room_size) { try { var rr = await q(sb.from("tournament_rooms").select("room_no,game_room_id,game_password").eq("tournament_id", t.id).eq("stage", "group").order("room_no")); t.room_lines = rr.map(function (x) { return x.game_room_id ? x.game_room_id + (x.game_password ? ", " + x.game_password : "") : "" }).join("\n") } catch (e) { t.room_lines = "" } } try { var cd = await q(sb.from("tournament_codes").select("*").eq("tournament_id", t.id).maybeSingle()); t.game_code = cd ? cd.code : ""; t.game_password = cd && cd.password ? cd.password : "" } catch (e) { } form("Edit tournament", tourFields(t), "Save", tourSave(t.id)) };
+  function bindFormat() {
+    var sel = $("f_format"); if (!sel) return;
+    function sync() {
+      var ko = sel.value === "knockout";
+      ["room_size", "advance_per_room", "room_lines", "game_code", "game_password"].forEach(function (k) { var el = $("f_" + k); if (el && el.parentNode) el.parentNode.hidden = ko });
+      var d = $("f_match_deadline_hours"); if (d && d.parentNode) d.parentNode.hidden = !ko;
+    }
+    sel.onchange = sync; sync();
+  }
+  acts.tnew = function () { form("New tournament", tourFields(), "Create", tourSave(null)); bindFormat() };
+  acts.tedit = async function (el) { var t = cache.tours[el.dataset.id]; if (t.room_size) { try { var rr = await q(sb.from("tournament_rooms").select("room_no,game_room_id,game_password").eq("tournament_id", t.id).eq("stage", "group").order("room_no")); t.room_lines = rr.map(function (x) { return x.game_room_id ? x.game_room_id + (x.game_password ? ", " + x.game_password : "") : "" }).join("\n") } catch (e) { t.room_lines = "" } } try { var cd = await q(sb.from("tournament_codes").select("*").eq("tournament_id", t.id).maybeSingle()); t.game_code = cd ? cd.code : ""; t.game_password = cd && cd.password ? cd.password : "" } catch (e) { } form("Edit tournament", tourFields(t), "Save", tourSave(t.id)); bindFormat() };
   acts.tdel = async function (el) {
     var t = cache.tours[el.dataset.id];
     if (!await confirmDlg("Delete " + esc(t.name) + "?", (t.status === "cancelled" ? "It was cancelled and everyone was refunded. This removes it, its player list and its fixtures for good." : "This removes it and its fixtures for good."), "Delete", true)) return;
@@ -780,6 +796,123 @@ dialog h2{margin-bottom:14px;font-size:19px}
       if (!v.a || !v.b) throw new Error("Choose 1st and 2nd place");
       await rpc("admin_finish_final", { p_tournament: t.id, p_first: v.a, p_second: v.b, p_third: v.c || null }); toast("Paid out. Tournament finished"); reload(); refreshPending();
     }, { intro: "Prizes go into the winners' wallets straight away and the tournament is closed. This cannot be undone." });
+  };
+
+  // ---------- KNOCKOUT BRACKET (our own fixtures, screenshots, verify, pay) ----------
+  async function reviewAlert() {
+    try {
+      var qd = await rpc("admin_review_queue"), by = {};
+      qd.forEach(function (x) { var o = by[x.tournament] = by[x.tournament] || { name: x.tournament_name, n: 0, late: 0 }; if (x.status === "scheduled") o.late++; else o.n++ });
+      var ids = Object.keys(by); if (!ids.length) return "";
+      return '<div class="alert" style="display:block"><b>Results are waiting for you</b><div class="acts" style="margin-top:8px">' + ids.map(function (id) {
+        var o = by[id]; return '<button class="btn sm" data-act="tbk" data-id="' + id + '">' + esc(o.name) + ": " + (o.n ? o.n + " to review" : "") + (o.n && o.late ? ", " : "") + (o.late ? o.late + " late" : "") + "</button>";
+      }).join("") + "</div></div>";
+    } catch (e) { return "" }
+  }
+  var MST = { waiting: ["Waiting for earlier matches", "mut"], scheduled: ["To be played", "warn"], live: ["Playing", "warn"], reported: ["Result sent", "ok"], disputed: ["Disputed", "bad"], done: ["Done", "ok"] };
+  function pname(x) { return x ? esc(x.name) : "To be decided" }
+  async function openBracket(id) {
+    var t = await q(sb.from("tournaments").select("*").eq("id", id).single());
+    var r = await Promise.all([rpc("admin_bracket", { p_tournament: id }), rpc("admin_review_queue")]);
+    var b = r[0], queue = r[1].filter(function (x) { return x.tournament === id }), ms = b.matches || [], byId = {};
+    ms.forEach(function (m) { byId[m.id] = m });
+    cache.bk = { t: t, b: b, queue: queue, m: byId };
+    var real = ms.filter(function (m) { return !m.bye }), anyResult = real.some(function (m) { return m.status === "reported" || m.status === "disputed" || m.status === "done" });
+    var fin = ms.filter(function (m) { return m.round === b.rounds && m.slot === 1 })[0], canPay = t.status === "live" && fin && fin.status === "done";
+    var head = '<p class="mut" style="font-size:14px;margin-bottom:12px">' + stBadge(t.status) + " · " + b.players + " players accepted" + (b.waiting ? " · <b class=\"warn\">" + b.waiting + " still waiting for you</b>" : "") + (ms.length ? " · " + b.rounds + " rounds" : "") + " · " + (t.match_deadline_hours || 48) + " hours per match</p>";
+    var acts_ = "";
+    if (t.status === "cancelled" || t.status === "finished") acts_ = "";
+    else if (!ms.length) {
+      if (t.status === "open") acts_ += '<button class="btn sec sm" data-act="bkclose" data-id="' + id + '">Close sign-up now</button> ';
+      acts_ += '<button class="btn sm" data-act="bkgen" data-id="' + id + '"' + ((t.status === "open" && new Date(t.join_closes_at) > new Date()) || b.waiting > 0 || b.players < 2 ? ' disabled title="Close sign-up first, accept everyone who is waiting, and have at least 2 players"' : "") + ">Generate fixtures</button>";
+    } else {
+      if (!anyResult && t.status === "live") acts_ += '<button class="btn bad sm" data-act="bkreset" data-id="' + id + '">Redo the draw</button> ';
+      if (canPay) acts_ += '<button class="btn sm" data-act="bkfinish" data-id="' + id + '">Finish &amp; pay prizes</button>';
+    }
+    var steps = !ms.length && t.status !== "cancelled" && t.status !== "finished" ? '<p class="mut" style="font-size:14px;margin-bottom:12px">1) Close sign-up. 2) Accept everyone waiting in Join requests. 3) Press Generate fixtures: players are paired at random, odd numbers get byes, and every player is told their opponent.</p>' : "";
+    var qh = "";
+    if (queue.length) {
+      qh = "<h3 style='font-size:16px;margin:8px 0'>Results to review (" + queue.length + ")</h3>" + queue.map(function (x) {
+        var reps = (x.reports || []).map(function (rp) {
+          var who = esc(rp.by_name) + (rp.kind === "report" ? " says " + rp.score_a + "–" + rp.score_b : rp.kind === "confirm" ? " agrees" : " disputes");
+          return '<div style="margin:6px 0;font-size:14px">' + who + (rp.note ? ' <span class="mut">“' + esc(rp.note) + '”</span>' : "") + (rp.evidence ? '<br><a class="ev" data-ev="' + esc(rp.evidence) + '" target="_blank" rel="noopener"><img alt="Screenshot" style="width:150px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line);margin-top:4px"></a>' : "") + "</div>";
+        }).join("");
+        return '<div class="rm"><h4>' + esc(x.a.name) + " vs " + esc(x.b.name) + ' <span class="mut" style="font-weight:400">' + esc(x.label) + "</span> " + (x.status === "scheduled" ? badge("Not played in time", "warn") : x.status === "disputed" ? badge("Disputed", "bad") : badge("Result sent", "ok")) + "</h4>" +
+          (reps || '<p class="mut" style="font-size:14px">Nobody has sent a score yet. Deadline was ' + esc(fdate(x.deadline)) + ".</p>") +
+          '<div class="acts" style="margin-top:8px"><button class="btn sm" data-act="bkverify" data-id="' + x.id + '">' + (x.status === "scheduled" ? "Enter the result" : "Verify the result") + '</button><button class="btn bad sm" data-act="bkforfeit" data-id="' + x.id + '">Forfeit one player</button></div></div>';
+      }).join("");
+    }
+    var rounds = {};
+    ms.forEach(function (m) { (rounds[m.round] = rounds[m.round] || { label: m.label, rows: [] }).rows.push(m) });
+    var list = Object.keys(rounds).sort(function (x, y) { return x - y }).map(function (k) {
+      var g = rounds[k];
+      return "<h3 style='font-size:16px;margin:14px 0 6px'>" + esc(g.label) + "</h3>" + g.rows.map(function (m) {
+        var st = MST[m.status] || [m.status, "mut"], sc = m.score_a != null ? " " + m.score_a + "–" + m.score_b + " " : " vs ";
+        var btn = "";
+        if (!m.bye && m.a && m.b && m.status !== "done") btn += '<button class="btn sec sm" data-act="bkverify" data-id="' + m.id + '">Enter result</button><button class="btn bad sm" data-act="bkforfeit" data-id="' + m.id + '">Forfeit</button>';
+        if (m.status === "done" && !m.bye && t.status === "live") btn += '<button class="btn sec sm" data-act="bkreopen" data-id="' + m.id + '">Reopen</button>';
+        return '<div class="msg"><div><b>' + pname(m.a) + (m.bye ? " (bye)" : sc + pname(m.b)) + "</b>" + (m.winner && !m.bye ? ' <span class="ok">· winner ' + esc((m.winner === (m.a && m.a.id) ? m.a.name : m.b && m.b.name)) + (m.forfeit ? " (forfeit)" : "") + "</span>" : "") + '<br><small class="mut">' + badge(st[0], st[1]) + (m.status === "scheduled" && m.deadline ? " play before " + esc(fdate(m.deadline)) : "") + "</small></div><div class=\"acts\">" + btn + "</div></div>";
+      }).join("");
+    }).join("");
+    dlg.classList.add("wide");
+    openDlg(t.name + " · bracket", head + steps + '<div class="acts" style="margin-bottom:12px">' + acts_ + "</div>" + qh +
+      (ms.length ? "<h2 style='font-size:17px;margin:16px 0 0'>All matches</h2>" + list : "") + '<div class="fa" style="margin-top:14px"><button class="btn sec" data-close>Close</button></div>');
+    Array.prototype.forEach.call(document.querySelectorAll("a.ev"), async function (a) {
+      try { var u = await sb.storage.from("match-evidence").createSignedUrl(a.dataset.ev, 900); if (u.data && u.data.signedUrl) { a.href = u.data.signedUrl; a.firstChild.src = u.data.signedUrl } } catch (e) { }
+    });
+    refreshPending();
+  }
+  acts.tbk = function (el) { return openBracket(el.dataset.id) };
+  acts.bkclose = async function (el) {
+    var id = el.dataset.id; if (!await confirmDlg("Close sign-up now?", "Nobody else can join. Players already waiting for approval can still be accepted or declined.", "Close sign-up")) return;
+    var n = await rpc("admin_close_signup", { p_tournament: id }); toast("Sign-up closed with " + n + " players"); reload(); await openBracket(id);
+  };
+  acts.bkgen = async function (el) {
+    var id = el.dataset.id, b = cache.bk.b;
+    if (!await confirmDlg("Generate the fixtures?", "The " + b.players + " accepted players are paired at random" + (b.players & (b.players - 1) ? " and some get a bye to the next round" : "") + ". Every player is told who they play and when it must be played. You can redo the draw until the first score comes in.", "Generate fixtures")) return;
+    var n = await rpc("admin_generate_bracket", { p_tournament: id }); toast(n + " matches made. Players have been told"); reload(); await openBracket(id);
+  };
+  acts.bkreset = async function (el) {
+    var id = el.dataset.id; if (!await confirmDlg("Redo the draw?", "All fixtures are deleted. Players keep their place and you can generate a new random draw. This only works while no score has been sent.", "Delete fixtures", true)) return;
+    await rpc("admin_reset_bracket", { p_tournament: id }); toast("Fixtures removed"); await openBracket(id);
+  };
+  function lastReport(fid) { var x = cache.bk.queue.filter(function (y) { return y.id === fid })[0]; if (!x) return null; var r = (x.reports || []).filter(function (z) { return z.kind === "report" }); return r.length ? r[r.length - 1] : null }
+  acts.bkverify = function (el) {
+    var m = cache.bk.m[el.dataset.id], rp = lastReport(m.id), id = cache.bk.t.id;
+    form("Result: " + m.a.name + " vs " + m.b.name, [
+      { k: "sa", l: "Goals: " + m.a.name, t: "number", min: 0, req: 1, v: rp ? rp.score_a : m.score_a },
+      { k: "sb", l: "Goals: " + m.b.name, t: "number", min: 0, req: 1, v: rp ? rp.score_b : m.score_b },
+      { k: "win", l: "Who won on penalties? (only if the goals are level)", t: "select", opts: [["", "Not needed"], [m.a.id, m.a.name], [m.b.id, m.b.name]], v: rp && rp.score_a === rp.score_b && rp.winner ? rp.winner : "" }
+    ], "Verify and move the winner on", async function (v) {
+      await rpc("admin_verify_result", { p_fixture: m.id, p_score_a: v.sa, p_score_b: v.sb, p_winner: v.win || null });
+      toast("Verified. The winner moves on and both players are told"); setTimeout(function () { openBracket(id) }, 0);
+    }, { intro: "Check the screenshots first. This is final until you reopen the match." });
+  };
+  acts.bkforfeit = function (el) {
+    var m = cache.bk.m[el.dataset.id] || (function () { var x = cache.bk.queue.filter(function (y) { return y.id === el.dataset.id })[0]; return x ? { id: x.id, a: x.a, b: x.b } : null })(), id = cache.bk.t.id;
+    form("Forfeit: " + m.a.name + " vs " + m.b.name, [
+      { k: "win", l: "Who goes through?", t: "select", opts: [[m.a.id, m.a.name + " goes through"], [m.b.id, m.b.name + " goes through"]], v: m.a.id },
+      { k: "why", l: "Reason (the players are told)", t: "text", ph: "e.g. did not show up" }
+    ], "Forfeit and move the winner on", async function (v) {
+      await rpc("admin_set_forfeit", { p_fixture: m.id, p_winner: v.win, p_reason: v.why || null });
+      toast("Done. The winner moves on"); setTimeout(function () { openBracket(id) }, 0);
+    }, { danger: true, intro: "Use this when a player does not turn up or does not play before the deadline." });
+  };
+  acts.bkreopen = async function (el) {
+    var m = cache.bk.m[el.dataset.id], id = cache.bk.t.id;
+    if (!await confirmDlg("Reopen this match?", esc(m.a.name) + " vs " + esc(m.b.name) + " goes back to waiting for a result. The winner is taken out of the next round. This only works while the next match has no result.", "Reopen", true)) return;
+    await rpc("admin_reopen_result", { p_fixture: m.id }); toast("Reopened"); await openBracket(id);
+  };
+  acts.bkfinish = function (el) {
+    var c = cache.bk, t = c.t, b = c.b, ms = b.matches || [], semi = ms.filter(function (m) { return m.round === b.rounds - 1 && m.status === "done" && !m.bye && m.winner });
+    var losers = semi.map(function (m) { return m.winner === m.a.id ? m.b : m.a }), fin = ms.filter(function (m) { return m.round === b.rounds && m.slot === 1 })[0];
+    var first = fin.winner === fin.a.id ? fin.a.name : fin.b.name, second = fin.winner === fin.a.id ? fin.b.name : fin.a.name;
+    form("Finish and pay: " + t.name, [
+      { k: "third", l: "3rd place (a player who lost a semi-final, wins " + money(t.prize_3) + ")", t: "select", opts: [["", "No 3rd place"]].concat(losers.map(function (p) { return [p.id, p.name] })), v: "" }
+    ], "Pay prizes and finish", async function (v) {
+      await rpc("admin_finish_knockout", { p_tournament: t.id, p_third: v.third || null });
+      toast("Paid out. Tournament finished"); reload(); refreshPending();
+    }, { intro: "1st: <b>" + esc(first) + "</b> wins " + money(t.prize_1) + ". 2nd: <b>" + esc(second) + "</b> wins " + money(t.prize_2) + ". The prizes go into their wallets straight away and this cannot be undone." });
   };
   acts.tfix = async function (el) {
     var t = cache.tours[el.dataset.id];

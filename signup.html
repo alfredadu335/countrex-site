@@ -783,8 +783,8 @@ html[data-theme="dark"] .toast{background:#EDE8F3;color:#131114}
       var OTP_LEN = 6;        // how many digits the OTP has
       // After signup the player goes back to the game they chose (?next=...), else the homepage
       var nq = new URLSearchParams(location.search).get("next");
-      var NEXT = (["index.html", "efootball.html", "codm.html", "eafc.html", "community.html", "events.html", "wallet.html", "settings.html", "about.html"].indexOf(nq) > -1 ||
-        /^(efootball|codm|eafc|events|leaderboard)\.html\?(t|draw)=[0-9a-fA-F-]{36}$/.test(nq || "")) ? nq : "index.html";
+      var NEXT = (["index.html", "efootball.html", "codm.html", "eafc.html", "community.html", "events.html", "wallet.html", "settings.html", "about.html", "matches.html"].indexOf(nq) > -1 ||
+        /^(efootball|codm|eafc|events|leaderboard)\.html\?(t|draw)=[0-9a-fA-F-]{36}$/.test(nq || "") || /^matches\.html\?f=[0-9a-fA-F-]{36}$/.test(nq || "")) ? nq : "index.html";
       $("toLogin").href = "login.html" + location.search;   // keep the same destination if they log in instead
 
       // GOOGLE: ?google=1 means the player came back from Google and only needs to pick a username

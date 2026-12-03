@@ -28,12 +28,17 @@
     "html[data-theme=dark] #cxjoin button.cxgo{background:#8A68C2;border-color:#8A68C2}";
   document.head.appendChild(st);
 
-  st.textContent += ".cxcode{margin:12px 0 0;padding:12px 14px;border-radius:14px;background:rgba(127,127,127,.14);display:flex;align-items:center;justify-content:space-between;gap:10px}.cxcode small{display:block;opacity:.7;font-size:12px}.cxcode b{font-size:16px;word-break:break-all}.cxnote{margin:12px 0 0;font-size:14px;line-height:1.4}.cxcode+.cxcode{margin-top:8px}.cxcode button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:9px 14px;background:#5E3C88;color:#fff;cursor:pointer;flex:none}";
+  st.textContent += ".cxcode{margin:12px 0 0;padding:12px 14px;border-radius:14px;background:rgba(127,127,127,.14);display:flex;align-items:center;justify-content:space-between;gap:10px}.cxcode small{display:block;opacity:.7;font-size:12px}.cxcode b{font-size:16px;word-break:break-all}.cxnote{margin:12px 0 0;font-size:14px;line-height:1.4}.cxcode+.cxcode{margin-top:8px}.cxbtn{display:block;text-align:center;margin:12px 0 0;padding:12px;border-radius:12px;background:#5B2C8F;color:#fff!important;font-weight:700;text-decoration:none}.cxcode button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:9px 14px;background:#5E3C88;color:#fff;cursor:pointer;flex:none}";
   function cxRow(label, val) { return '<div class="cxcode"><div><small>' + esc(label) + '</small><b>' + esc(val) + '</b></div><button type="button" data-cxcopy="' + esc(val) + '">Copy</button></div>' }
   D.codeBox = function (x) {
     if (typeof x === "string") x = { code: x };
     if (!x) return "";
     if (x.joined && x.pending) return '<p class="cxnote"><b>Waiting for approval.</b> You will get a notification when the Countrex team accepts you. If you are declined, your entry fee goes back to your wallet.</p>';
+    if (x.ko && x.joined) {   // our own bracket: no game room, the opponent and the score upload live on matches.html
+      if (x.status === "live") return '<p class="cxnote"><b>Your fixtures are ready.</b> See who you play and send your result with a screenshot.</p><a class="cxbtn" href="matches.html">Open my matches</a>';
+      if (x.status === "finished") return '<a class="cxbtn" href="matches.html">See my matches</a>';
+      return '<p class="cxnote">You are in. When sign-up closes, the fixtures are made and you are told who you play.</p>';
+    }
     if (x.rooms && x.joined) {
       var r = x.room, h = "";
       if (!r) return "";
@@ -59,14 +64,14 @@
   // asks for the newest columns first; if 009_rooms.sql has not been run yet, asks again without them so the page still works
   async function tq(c, cols) {
     var r = await c.from("tournaments").select(cols).neq("status", "draft").neq("status", "cancelled").order("join_closes_at");
-    if (r.error && /room_size|stage|prize_1|require_approval/.test(r.error.message || "")) r = await c.from("tournaments").select("id,game_key,name,rules,player_limit,entry_fee,prize_pool,betting_enabled,join_closes_at,status,cover_url").neq("status", "draft").neq("status", "cancelled").order("join_closes_at");
+    if (r.error && /room_size|stage|prize_1|require_approval|format/.test(r.error.message || "")) r = await c.from("tournaments").select("id,game_key,name,rules,player_limit,entry_fee,prize_pool,betting_enabled,join_closes_at,status,cover_url").neq("status", "draft").neq("status", "cancelled").order("join_closes_at");
     return r;
   }
   D.refresh = async function () {
     var c = sb(); if (!c) return D.cache;
     try {
       var r = await Promise.all([
-        tq(c, "id,game_key,name,rules,player_limit,entry_fee,prize_pool,betting_enabled,join_closes_at,status,cover_url,room_size,stage,prize_1,prize_2,prize_3,require_approval"),
+        tq(c, "id,game_key,name,rules,player_limit,entry_fee,prize_pool,betting_enabled,join_closes_at,status,cover_url,room_size,stage,prize_1,prize_2,prize_3,require_approval,format"),
         c.from("events").select("*").order("starts_at"),
         c.rpc("public_counts"), D.session()
       ]);
@@ -101,7 +106,7 @@
         return { id: t.id, n: t.name, g: GN[t.game_key] || t.game_key, p: counts["tournament:" + t.id] || 0, lim: t.player_limit,
           end: t.status === "open" ? new Date(t.join_closes_at).getTime() : 0,          // registration is only open while the status is "open"
           fee: t.entry_fee > 0 ? ghs(t.entry_fee) : "Free", prize: t.prize_pool > 0 ? ghs(t.prize_pool) : "", feeMinor: t.entry_fee, pr: pr,
-          rules: t.rules || "", bet: !!t.betting_enabled, cover: t.cover_url || "", joined: !!mine[t.id], pending: mine[t.id] === "pending", approval: !!t.require_approval, code: mine[t.id] === "accepted" ? (codes[t.id] || "") : "", codePass: mine[t.id] === "accepted" ? (codes["p" + t.id] || "") : "", status: t.status, rooms: !!t.room_size, stage: t.stage || "", room: mine[t.id] === "accepted" ? (rooms[t.id] || null) : null };
+          rules: t.rules || "", bet: !!t.betting_enabled, cover: t.cover_url || "", joined: !!mine[t.id], pending: mine[t.id] === "pending", approval: !!t.require_approval, code: mine[t.id] === "accepted" ? (codes[t.id] || "") : "", codePass: mine[t.id] === "accepted" ? (codes["p" + t.id] || "") : "", status: t.status, rooms: !!t.room_size, ko: t.format === "knockout", stage: t.stage || "", room: mine[t.id] === "accepted" ? (rooms[t.id] || null) : null };
       });
       D.cache.events = (r[1].data || []).map(function (e) {
         return { id: e.id, n: e.name, t: e.category, p: counts["event:" + e.id] || 0, lim: e.join_limit || 0, end: new Date(e.starts_at).getTime(), prize: e.prize || "", cover: e.cover_url || "", joined: !!mineE[e.id] };
@@ -171,4 +176,13 @@
       say("You joined " + ev.n + "!"); await D.refresh(); if (o.redraw) o.redraw();
     };
   };
+})();
+
+// phone notifications: loads js/push.js (it does nothing until the VAPID public key is pasted into it)
+(function () {
+  try {
+    var cs = document.currentScript, el = document.createElement("script");
+    el.src = cs && cs.src ? new URL("push.js", cs.src).href : "js/push.js";
+    el.async = true; document.head.appendChild(el);
+  } catch (e) { }
 })();
