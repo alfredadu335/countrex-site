@@ -62,6 +62,15 @@ textarea{min-height:70px;resize:vertical}
 .err{color:var(--bad);font-size:14px;font-weight:600;margin:0 0 10px}
 .fa{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
 .prev{max-width:100%;max-height:180px;border-radius:12px;margin-top:8px;border:1px solid var(--line)}
+.cl{height:min(46vh,340px);overflow-y:auto;border:1px solid var(--line);border-radius:14px;background:var(--field);padding:10px;display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.cb{max-width:82%;padding:8px 12px;border-radius:14px;font-size:15px;overflow-wrap:anywhere;white-space:pre-wrap}
+.cb small{display:block;font-size:11px;opacity:.7;margin-top:2px}
+.cb.me{align-self:flex-end;background:var(--accent);color:var(--accent-ink);border-bottom-right-radius:4px}
+.cb.th{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}
+.cb.th b{display:block;font-size:12px;color:var(--muted)}
+.cn{color:var(--muted);text-align:center;font-size:14px;margin:auto}
+.cf{display:flex;gap:8px;align-items:flex-end;margin-bottom:10px}
+.cf textarea{min-height:46px;max-height:110px;flex:1}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--accent);color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;z-index:50;max-width:calc(100% - 24px)}
 .toast.bad{background:var(--bad)}
 </style>
@@ -117,7 +126,7 @@ textarea{min-height:70px;resize:vertical}
         h += "<p>You sent <b>" + last.my_score + " – " + last.opp_score + "</b>. " + (m.status === "disputed" ? "Your opponent disagrees. The Countrex team will decide." : "Waiting for your opponent to confirm, or for the team to check it.") + "</p>" + (last.evidence ? '<a class="ev" data-ev="' + esc(last.evidence) + '" target="_blank" rel="noopener"><img alt="Your screenshot"></a>' : "");
       } else if (m.status === "disputed") h += "<p>This match is disputed. The Countrex team will decide.</p>";
       if (m.needs_my_answer) acts += '<button class="b" data-a="agree" data-id="' + m.id + '">That is right</button><button class="b bad" data-a="dispute" data-id="' + m.id + '">That is wrong</button>';
-      acts += '<button class="b ' + (m.needs_my_answer || last ? "sec" : "") + '" data-a="send" data-id="' + m.id + '">' + (last && last.by === "me" ? "Send a new result" : m.needs_my_answer ? "Send my own result" : "Send my result") + "</button>";
+      acts += '<button class="b ' + (m.needs_my_answer || last ? "sec" : "") + '" data-a="send" data-id="' + m.id + '">' + (last && last.by === "me" ? "Send a new result" : m.needs_my_answer ? "Send my own result" : "Send my result") + '</button><button class="b sec" data-a="chat" data-id="' + m.id + '">Chat</button>';
       h += '<div class="acts">' + acts + "</div>";
     }
     return '<div class="m' + (m.id === FOCUS ? " hl" : "") + '" id="m_' + esc(m.id) + '">' + h + "</div>";
@@ -155,7 +164,7 @@ textarea{min-height:70px;resize:vertical}
     }
     throw new Error("That picture is still too big. Try a smaller screenshot.");
   }
-  function openDlg(html) { var d = $("dlg"); d.innerHTML = html; if (!d.open) d.showModal(); return d }
+  function openDlg(html) { stopChat(); var d = $("dlg"); d.innerHTML = html; if (!d.open) d.showModal(); return d }
   function closeDlg() { var d = $("dlg"); if (d.open) d.close() }
   function send(id) {
     var m = matches.filter(function (x) { return x.id === id })[0]; if (!m) return;
@@ -205,10 +214,43 @@ textarea{min-height:70px;resize:vertical}
       closeDlg(); toast("Sent. The team will decide."); await load();
     };
   }
+  // ---------- chat with your opponent ----------
+  var chatTimer = null, chatLast = "";
+  function stopChat() { clearInterval(chatTimer); chatTimer = null; chatLast = "" }
+  $("dlg").addEventListener("close", stopChat);
+  function chat(id) {
+    var m = matches.filter(function (x) { return x.id === id })[0]; if (!m) return;
+    openDlg('<h3>Chat with ' + esc(m.opponent) + '</h3><p class="sub">Arrange your match here. Be respectful: the Countrex team can read this chat if there is a dispute.</p><div class="cl" id="cl" aria-live="polite"><p class="cn">Loading…</p></div><form class="cf" id="cf" novalidate><textarea id="ci" maxlength="500" rows="1" placeholder="Type a message" aria-label="Message"></textarea><button class="b" type="submit" id="cs">Send</button></form><p class="err" id="ce" hidden></p><div class="fa"><button type="button" class="b sec" id="cx">Close</button></div>');
+    async function pull() {
+      if (document.hidden || !$("cl")) return;
+      var r = await sb.rpc("match_chat", { p_fixture: id });
+      if (r.error || !$("cl")) { if (r.error && !chatLast) $("cl").innerHTML = '<p class="cn">' + (/function|schema cache/i.test(r.error.message || "") ? "Chat is not switched on yet." : "Could not load the chat.") + "</p>"; return }
+      var list = r.data || [], key = list.length + ":" + (list.length ? list[list.length - 1].id : "");
+      if (key === chatLast) return; chatLast = key;
+      var box = $("cl"), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 60 || box.querySelector(".cn");
+      box.innerHTML = list.length ? list.map(function (x) {
+        var t = new Date(x.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+        return '<div class="cb ' + (x.mine ? "me" : "th") + '">' + (x.mine ? "" : "<b>" + esc(x.name) + "</b>") + esc(x.body) + "<small>" + t + "</small></div>";
+      }).join("") : '<p class="cn">No messages yet. Say hi and agree a time to play.</p>';
+      if (atEnd) box.scrollTop = box.scrollHeight;
+    }
+    $("cx").onclick = closeDlg;
+    var ci = $("ci");
+    ci.onkeydown = function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("cf").requestSubmit() } };
+    $("cf").onsubmit = async function (e) {
+      e.preventDefault(); var body = ci.value.trim(); if (!body) return;
+      var btn = $("cs"), er = $("ce"); btn.disabled = true; er.hidden = true;
+      var r = await sb.rpc("send_match_message", { p_fixture: id, p_body: body });
+      btn.disabled = false;
+      if (r.error) { er.textContent = r.error.message || "Could not send."; er.hidden = false; return }
+      ci.value = ""; chatLast = ""; await pull(); ci.focus();
+    };
+    chatLast = ""; pull(); chatTimer = setInterval(pull, 4000);
+  }
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-a]"); if (!b) return;
     var id = b.dataset.id, a = b.dataset.a;
-    if (a === "send") send(id); else if (a === "agree") { b.disabled = true; agree(id) } else if (a === "dispute") dispute(id);
+    if (a === "chat") chat(id); else if (a === "send") send(id); else if (a === "agree") { b.disabled = true; agree(id) } else if (a === "dispute") dispute(id);
   });
   $("rf").onclick = function () { load() };
   document.addEventListener("visibilitychange", function () { if (!document.hidden && me) load() });

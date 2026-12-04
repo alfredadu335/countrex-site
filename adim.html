@@ -178,7 +178,7 @@ dialog h2{margin-bottom:14px;font-size:19px}
   function toast(m, bad) { var t = $("toast"); t.textContent = m; t.className = "toast" + (bad ? " bad" : ""); t.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true }, bad ? 5000 : 2600) }
   async function q(p) { var r = await p; if (r.error) { var e = new Error(r.error.message || "Request failed"); e.code = r.error.code; throw e } return r.data }
   var rpc = function (n, a) { return q(sb.rpc(n, a || {})) };
-  function fail(e) { console.error(e); var m = e && e.message ? e.message : "Something went wrong"; if (/require_approval|room_size|advance_per_room|prize_1|prize_2|prize_3|tournament_rooms|admin_accept_entries|admin_decline_entries|admin_set_room|admin_start_final|admin_finish_final|admin_set_qualifiers|admin_close_signup/.test(m) && /column|function|relation|schema cache/i.test(m)) m = /require_approval|admin_accept_entries|admin_decline_entries/.test(m) ? "Run 010_join_requests.sql in Supabase first, then try again." : "Run 009_rooms.sql in Supabase first, then try again."; if (/tournament_codes/.test(m)) m = "Run 008_tournament_codes.sql in Supabase first, then try again."; if (/cover_url/.test(m)) m = "Run 006_event_covers.sql in Supabase first, then try again."; if (/match_deadline_hours|'format'|admin_generate_bracket|admin_bracket|admin_review_queue|admin_verify_result|admin_set_forfeit|admin_reopen_result|admin_finish_knockout|admin_reset_bracket/.test(m) && /column|function|schema cache/i.test(m)) m = "Run 016_bracket.sql in Supabase first, then try again."; toast(m, true) }
+  function fail(e) { console.error(e); var m = e && e.message ? e.message : "Something went wrong"; if (/require_approval|room_size|advance_per_room|prize_1|prize_2|prize_3|tournament_rooms|admin_accept_entries|admin_decline_entries|admin_set_room|admin_start_final|admin_finish_final|admin_set_qualifiers|admin_close_signup/.test(m) && /column|function|relation|schema cache/i.test(m)) m = /require_approval|admin_accept_entries|admin_decline_entries/.test(m) ? "Run 010_join_requests.sql in Supabase first, then try again." : "Run 009_rooms.sql in Supabase first, then try again."; if (/tournament_codes/.test(m)) m = "Run 008_tournament_codes.sql in Supabase first, then try again."; if (/cover_url/.test(m)) m = "Run 006_event_covers.sql in Supabase first, then try again."; if (/match_deadline_hours|'format'|admin_generate_bracket|admin_bracket|admin_review_queue|admin_verify_result|admin_set_forfeit|admin_reopen_result|admin_finish_knockout|admin_reset_bracket/.test(m) && /column|function|schema cache/i.test(m)) m = "Run 016_bracket.sql in Supabase first, then try again."; if (/match_chat|send_match_message|match_messages/.test(m) && /column|function|relation|schema cache/i.test(m)) m = "Run 019_match_chat.sql in Supabase first, then try again."; toast(m, true) }
   function badge(text, cls) { return '<span class="bd ' + (cls || "mut") + '">' + esc(text) + "</span>" }
   var STATUS = { active: "ok", suspended: "warn", banned: "bad", completed: "ok", pending: "warn", failed: "bad", open: "ok", live: "warn", draft: "mut", finished: "mut", cancelled: "bad", unused: "ok", used: "mut", revoked: "bad" };
   var stBadge = function (s) { return badge(s, STATUS[s] || "mut") };
@@ -839,7 +839,7 @@ dialog h2{margin-bottom:14px;font-size:19px}
         }).join("");
         return '<div class="rm"><h4>' + esc(x.a.name) + " vs " + esc(x.b.name) + ' <span class="mut" style="font-weight:400">' + esc(x.label) + "</span> " + (x.status === "scheduled" ? badge("Not played in time", "warn") : x.status === "disputed" ? badge("Disputed", "bad") : badge("Result sent", "ok")) + "</h4>" +
           (reps || '<p class="mut" style="font-size:14px">Nobody has sent a score yet. Deadline was ' + esc(fdate(x.deadline)) + ".</p>") +
-          '<div class="acts" style="margin-top:8px"><button class="btn sm" data-act="bkverify" data-id="' + x.id + '">' + (x.status === "scheduled" ? "Enter the result" : "Verify the result") + '</button><button class="btn bad sm" data-act="bkforfeit" data-id="' + x.id + '">Forfeit one player</button></div></div>';
+          '<div class="acts" style="margin-top:8px"><button class="btn sm" data-act="bkverify" data-id="' + x.id + '">' + (x.status === "scheduled" ? "Enter the result" : "Verify the result") + '</button><button class="btn bad sm" data-act="bkforfeit" data-id="' + x.id + '">Forfeit one player</button><button class="btn sec sm" data-act="bkchat" data-id="' + x.id + '">Read their chat</button></div></div>';
       }).join("");
     }
     var rounds = {};
@@ -850,6 +850,7 @@ dialog h2{margin-bottom:14px;font-size:19px}
         var st = MST[m.status] || [m.status, "mut"], sc = m.score_a != null ? " " + m.score_a + "–" + m.score_b + " " : " vs ";
         var btn = "";
         if (!m.bye && m.a && m.b && m.status !== "done") btn += '<button class="btn sec sm" data-act="bkverify" data-id="' + m.id + '">Enter result</button><button class="btn bad sm" data-act="bkforfeit" data-id="' + m.id + '">Forfeit</button>';
+        if (!m.bye && m.a && m.b && m.status !== "waiting") btn += '<button class="btn sec sm" data-act="bkchat" data-id="' + m.id + '">Chat</button>';
         if (m.status === "done" && !m.bye && t.status === "live") btn += '<button class="btn sec sm" data-act="bkreopen" data-id="' + m.id + '">Reopen</button>';
         return '<div class="msg"><div><b>' + pname(m.a) + (m.bye ? " (bye)" : sc + pname(m.b)) + "</b>" + (m.winner && !m.bye ? ' <span class="ok">· winner ' + esc((m.winner === (m.a && m.a.id) ? m.a.name : m.b && m.b.name)) + (m.forfeit ? " (forfeit)" : "") + "</span>" : "") + '<br><small class="mut">' + badge(st[0], st[1]) + (m.status === "scheduled" && m.deadline ? " play before " + esc(fdate(m.deadline)) : "") + "</small></div><div class=\"acts\">" + btn + "</div></div>";
       }).join("");
@@ -897,6 +898,13 @@ dialog h2{margin-bottom:14px;font-size:19px}
       await rpc("admin_set_forfeit", { p_fixture: m.id, p_winner: v.win, p_reason: v.why || null });
       toast("Done. The winner moves on"); setTimeout(function () { openBracket(id) }, 0);
     }, { danger: true, intro: "Use this when a player does not turn up or does not play before the deadline." });
+  };
+  acts.bkchat = async function (el) {
+    var id = el.dataset.id, tid = cache.bk.t.id, m = cache.bk.m[id] || (function () { var x = cache.bk.queue.filter(function (y) { return y.id === id })[0]; return x ? { a: x.a, b: x.b } : { a: { name: "?" }, b: { name: "?" } } })();
+    var list = await rpc("match_chat", { p_fixture: id });
+    openDlg("Chat: " + m.a.name + " vs " + m.b.name, (list.length ? list.map(function (x) {
+      return '<div class="msg"><div><b>' + esc(x.name) + '</b> <small class="mut">' + esc(fdate(x.at)) + "</small><p>" + esc(x.body) + "</p></div></div>";
+    }).join("") : '<p class="empty">Nobody has written yet.</p>') + '<div class="fa" style="margin-top:12px"><button class="btn sec" data-act="tbk" data-id="' + tid + '">Back to the bracket</button><button class="btn sec" data-close>Close</button></div>');
   };
   acts.bkreopen = async function (el) {
     var m = cache.bk.m[el.dataset.id], id = cache.bk.t.id;
