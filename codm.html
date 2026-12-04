@@ -611,7 +611,13 @@ dialog#lb button{display:block;margin:14px auto 0;height:44px;padding:0 24px;bor
     var c = document.querySelector('#tlist [data-tid="' + id + '"]');
     if (!c) { toast("That tournament is not available any more"); return }
     $("tq").value = ""; searchTournaments(); c.hidden = false;
-    setTimeout(function () { c.scrollIntoView({ behavior: "smooth", block: "center" }); c.classList.add("hl"); setTimeout(function () { c.classList.remove("hl") }, 4500) }, 150);
+    // jump straight to the card (no long scroll), then correct once pictures and fonts have settled the layout
+    function jump() { try { c.scrollIntoView({ behavior: "auto", block: "center" }) } catch (e) { c.scrollIntoView() } }
+    jump(); c.classList.add("hl");
+    [250, 800, 1800].forEach(function (ms) { setTimeout(function () { if (!window.__cxUserScrolled) jump() }, ms) });
+    window.addEventListener("touchmove", function () { window.__cxUserScrolled = true }, { once: true, passive: true });
+    window.addEventListener("wheel", function () { window.__cxUserScrolled = true }, { once: true, passive: true });
+    setTimeout(function () { c.classList.remove("hl") }, 5000);
   }
   reloadT().then(focusShared); setInterval(reloadT, 60000);
 })();
